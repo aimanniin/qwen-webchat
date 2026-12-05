@@ -1,0 +1,10 @@
+# runtime state: SQLite web library, settings, logs
+data/
+
+# python
+__pycache__/
+*.py[cod]
+
+# editor / os
+.DS_Store
+*.log

@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>qwen webchat</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔎</text></svg>">
+</head>
+<body>
+<div id="app">
+
+  <!-- ------------------------------------------------ sidebar -->
+  <aside id="sidebar" class="">
+    <div class="side-top">
+      <div class="brand">
+        <span id="health-dot" class="dot"></span>
+        <div>
+          <div class="brand-name">qwen webchat</div>
+          <div class="brand-sub" id="health-text">checking…</div>
+        </div>
+      </div>
+      <button id="new-chat" class="btn-primary" style="width:100%">＋ New chat</button>
+    </div>
+
+    <div class="side-scroll">
+      <div class="side-label">chats</div>
+      <div id="conv-list" class="conv-list"></div>
+
+      <div class="side-label lib-head">
+        <span>library <span class="pill" id="kb-count">0</span></span>
+        <span class="spacer"></span>
+        <button id="kb-upload" class="mini-btn" title="Upload documents (pdf, docx, pptx, txt, md, html…)">＋</button>
+        <button id="kb-clear" class="mini-btn" title="Delete every document in the library">⌫</button>
+      </div>
+      <input id="kb-file" type="file" multiple class="hidden"
+             accept=".txt,.md,.markdown,.rst,.csv,.tsv,.json,.log,.html,.htm,.xml,.pdf,.docx,.pptx">
+      <div id="kb-drop" class="kb-drop hidden">drop files here to add them</div>
+      <div id="kb-list" class="kb-list"></div>
+    </div>
+
+    <div class="side-bottom">
+      <button id="model-toggle" class="btn-ghost" disabled
+              title="Start or stop the llama-server process">
+        <span id="model-toggle-text">⏻ start model</span>
+        <span class="pill" id="model-state">…</span>
+      </button>
+      <button id="toggle-search" class="btn-ghost">
+        <span>🌐 auto web search</span><span class="pill" id="search-state">off</span>
+      </button>
+      <button id="open-settings" class="btn-ghost">
+        <span>⚙ settings</span><span class="pill">⌘/</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ------------------------------------------------ main -->
+  <main id="main">
+    <div id="topbar">
+      <button id="hamburger" class="icon-btn" title="Menu">☰</button>
+      <div>
+        <div id="chat-title">New chat</div>
+        <div id="chat-sub">local model · web-aware</div>
+      </div>
+      <div class="spacer"></div>
+      <button id="clear-chat" class="icon-btn" title="Clear conversation">🗑</button>
+    </div>
+
+    <div id="messages">
+      <div id="welcome">
+        <h1>What should we look up?</h1>
+        <p>Running fully offline on your machine, but I can reach the web through the local backend:
+           I search, read the top pages, and answer from what I find.</p>
+        <div class="chips">
+          <button class="chip">What happened in the news today?</button>
+          <button class="chip">Find the latest Python 3.14 release notes</button>
+          <button class="chip">Compare the newest PyTorch and JAX versions</button>
+          <button class="chip">Who won the most recent F1 race?</button>
+        </div>
+        <p style="margin-top:22px;font-size:12.5px;color:var(--fg-mute)">
+          Tip: hit <code>⌘K</code> for a new chat, <code>⌘/</code> for settings, and use 🌐 to force a search for one message.
+        </p>
+      </div>
+    </div>
+
+    <div id="composer">
+      <div id="composer-box">
+        <textarea id="input" rows="1" placeholder="Ask anything — I can search the web for it…"></textarea>
+        <div id="composer-actions">
+          <button id="search-once" class="icon-btn" title="Search the web for this message">🌐</button>
+          <button id="send" class="icon-btn" title="Send (Enter)" style="color:var(--accent)">➤</button>
+          <button id="stop" class="icon-btn hidden" title="Stop">■</button>
+        </div>
+      </div>
+      <div id="composer-hint">
+        <span id="model-hint">connecting…</span>
+        <span id="usage-hint"></span>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ------------------------------------------------ settings modal -->
+<div id="modal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>Settings</h2>
+      <button id="close-settings" class="icon-btn" title="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="side-label" style="padding-left:0">generation</div>
+      <div class="row">
+        <label for="s-temperature">temperature</label>
+        <input id="s-temperature" type="range" min="0" max="1.5" step="0.05">
+        <b id="v-temperature">0.7</b>
+      </div>
+      <div class="row">
+        <label for="s-top_p">top_p</label>
+        <input id="s-top_p" type="range" min="0.1" max="1" step="0.01">
+        <b id="v-top_p">0.95</b>
+      </div>
+      <div class="row">
+        <label for="s-top_k">top_k</label>
+        <input id="s-top_k" type="range" min="0" max="200" step="1">
+        <b id="v-top_k">40</b>
+      </div>
+      <div class="row">
+        <label for="s-max_tokens">max tokens</label>
+        <input id="s-max_tokens" type="range" min="256" max="8192" step="128">
+        <b id="v-max_tokens">2048</b>
+      </div>
+      <div class="row col">
+        <label>thinking effort</label>
+        <div id="s-effort" class="segmented" role="radiogroup" aria-label="thinking effort">
+          <button type="button" data-effort="off" role="radio">off</button>
+          <button type="button" data-effort="low" role="radio">low</button>
+          <button type="button" data-effort="medium" role="radio">medium</button>
+          <button type="button" data-effort="high" role="radio">high</button>
+        </div>
+      </div>
+      <div class="hint" id="effort-hint">off · answers immediately</div>
+
+      <hr>
+      <div class="side-label" style="padding-left:0">web</div>
+      <div class="row">
+        <label for="s-max_tool_calls">max tool calls / turn</label>
+        <input id="s-max_tool_calls" type="range" min="0" max="12" step="1">
+        <b id="v-max_tool_calls">6</b>
+      </div>
+      <div class="row">
+        <label for="s-context_chars">context budget (chars)</label>
+        <input id="s-context_chars" type="range" min="2000" max="40000" step="1000">
+        <b id="v-context_chars">12000</b>
+      </div>
+      <div class="row switch">
+        <label for="s-smart_search">search when a question needs facts</label>
+        <input id="s-smart_search" type="checkbox">
+      </div>
+      <div class="row switch">
+        <label for="s-auto_search">always search the web</label>
+        <input id="s-auto_search" type="checkbox">
+      </div>
+      <div class="row switch">
+        <label for="s-learn_pages">keep fetched pages in library</label>
+        <input id="s-learn_pages" type="checkbox">
+      </div>
+
+      <hr>
+      <div class="side-label" style="padding-left:0">search providers · optional</div>
+      <div class="field">
+        <label for="s-brave_api_key">Brave Search API key</label>
+        <div class="key-row">
+          <input id="s-brave_api_key" type="password" spellcheck="false"
+                 placeholder="free tier at brave.com/search/api">
+          <button class="key-clear" data-clear="brave_api_key" title="forget stored key">×</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="s-tavily_api_key">Tavily API key</label>
+        <div class="key-row">
+          <input id="s-tavily_api_key" type="password" spellcheck="false"
+                 placeholder="tavily.com · 1000 free/mo">
+          <button class="key-clear" data-clear="tavily_api_key" title="forget stored key">×</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="s-serper_api_key">Serper.dev API key</label>
+        <div class="key-row">
+          <input id="s-serper_api_key" type="password" spellcheck="false"
+                 placeholder="serper.dev · Google results">
+          <button class="key-clear" data-clear="serper_api_key" title="forget stored key">×</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="s-searx_url">SearXNG base URL</label>
+        <input id="s-searx_url" type="url" spellcheck="false"
+               placeholder="https://searx.example.com">
+      </div>
+      <div class="muted" style="margin-top:6px;font-size:11px">
+        Empty keys fall back to keyless providers: Wikipedia, Mwmbl, Marginalia.
+      </div>
+
+      <hr>
+      <div class="side-label" style="padding-left:0">teach it a page</div>
+      <div class="learn-row">
+        <input id="learn-url" type="url" placeholder="https://example.com/article" spellcheck="false">
+        <button id="learn-go" class="btn-primary">Learn</button>
+      </div>
+      <div id="learn-status" class="muted" style="margin-top:8px"></div>
+      <hr>
+      <div class="side-label" style="padding-left:0">library storage</div>
+      <div class="stats-grid" id="kb-stats"></div>
+      <div class="lib-actions">
+        <button id="kb-upload2" class="btn-ghost">＋ upload documents</button>
+        <button id="kb-clear2" class="btn-ghost danger">delete all documents</button>
+      </div>
+      <div class="muted" id="kb-status" style="margin-top:8px"></div>
+      <hr>
+      <div class="side-label" style="padding-left:0">model process</div>
+      <div class="model-panel">
+        <div class="model-line">
+          <span class="dot" id="model-dot"></span>
+          <span id="model-word">checking…</span>
+          <span class="spacer"></span>
+          <span class="pill" id="model-detail">—</span>
+        </div>
+        <div class="model-actions">
+          <button id="model-start" class="btn-primary" disabled>start</button>
+          <button id="model-stop" class="btn-ghost" disabled>stop</button>
+        </div>
+        <div class="muted" id="model-hint2">llama-server runs as a local process on :8080</div>
+        <pre id="model-log" class="model-log">no log yet</pre>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span class="muted">localhost only · nothing leaves this machine except search queries</span>
+      <button id="save-settings" class="btn-primary">Save</button>
+    </div>
+  </div>
+</div>
+
+<div id="drop-overlay" class="hidden"><div class="box">drop files to add them to the library</div></div>
+<div id="toast" class="toast hidden"></div>
+<script src="/app.js"></script>
+</body>
+</html>
